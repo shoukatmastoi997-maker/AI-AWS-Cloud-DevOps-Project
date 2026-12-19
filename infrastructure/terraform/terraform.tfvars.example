@@ -1,0 +1,9 @@
+unique_suffix         = "replace-with-random-6-characters"
+cognito_domain_prefix = "madad-login-replace-with-unique-prefix"
+frontend_domain       = "ai.shoukatali.cloud"
+route53_zone_id       = "Z0681576CBDCZML7BTZV"
+environment           = "prod"
+enable_web_research   = true
+enable_error_alarm    = false
+github_repository     = ""
+github_state_bucket   = ""

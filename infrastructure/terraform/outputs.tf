@@ -1,0 +1,11 @@
+output "frontend_url" { value = module.dev.frontend_url }
+output "api_url" { value = module.dev.api_url }
+output "cognito_domain" { value = module.dev.cognito_domain }
+output "cognito_client_id" { value = module.dev.cognito_client_id }
+output "cognito_user_pool_id" { value = module.dev.cognito_user_pool_id }
+output "frontend_bucket" { value = module.dev.frontend_bucket }
+output "pdf_bucket" { value = module.dev.pdf_bucket }
+output "cloudfront_distribution_id" { value = module.dev.cloudfront_distribution_id }
+output "cloudfront_distribution_domain_name" { value = module.dev.cloudfront_distribution_domain_name }
+output "tavily_secret_arn" { value = module.dev.tavily_secret_arn }
+output "github_actions_role_arn" { value = try(module.github_actions[0].role_arn, null) }

@@ -1,0 +1,19 @@
+{
+  "name": "madad-learning-assistant",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview", "test": "vitest run" },
+  "dependencies": {
+    "highlight.js": "^11.11.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

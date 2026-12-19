@@ -1,0 +1,10 @@
+output "frontend_url" { value = "https://${var.frontend_domain}" }
+output "api_url" { value = module.api_gateway.api_url }
+output "cognito_domain" { value = module.identity.cognito_domain }
+output "cognito_client_id" { value = module.identity.app_client_id }
+output "cognito_user_pool_id" { value = module.identity.user_pool_id }
+output "frontend_bucket" { value = module.storage.frontend_bucket_id }
+output "pdf_bucket" { value = module.storage.pdf_bucket_name }
+output "cloudfront_distribution_id" { value = module.web.distribution_id }
+output "cloudfront_distribution_domain_name" { value = module.web.distribution_domain_name }
+output "tavily_secret_arn" { value = module.backend.tavily_secret_arn }

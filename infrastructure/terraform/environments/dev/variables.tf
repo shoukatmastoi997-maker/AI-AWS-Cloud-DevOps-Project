@@ -1,0 +1,12 @@
+variable "aws_region" { type = string }
+variable "project_name" { type = string }
+variable "environment" { type = string }
+variable "unique_suffix" { type = string }
+variable "cognito_domain_prefix" { type = string }
+variable "frontend_domain" { type = string }
+variable "route53_zone_id" { type = string }
+variable "bedrock_model_id" { type = string }
+variable "bedrock_model_arn" { type = string }
+variable "enable_web_research" { type = bool }
+variable "enable_error_alarm" { type = bool }
+variable "lambda_artifact_path" { type = string }

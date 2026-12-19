@@ -1,0 +1,1 @@
+"""Madad serverless application package."""

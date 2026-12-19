@@ -1,0 +1,114 @@
+name: Madad deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Set true only after reviewing the Terraform plan"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apply_requested: ${{ inputs.apply }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.0"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Build Lambda artifact
+        run: bash backend/build_backend.sh
+      - name: Initialize remote state
+        run: >-
+          terraform -chdir=infrastructure/terraform init
+          -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          -backend-config="key=madad/prod/terraform.tfstate"
+          -backend-config="region=us-east-1"
+          -backend-config="encrypt=true"
+          -backend-config="use_lockfile=true"
+      - name: Plan infrastructure
+        run: terraform -chdir=infrastructure/terraform plan -input=false -out=tfplan
+        env:
+          TF_VAR_unique_suffix: ${{ vars.MADAD_UNIQUE_SUFFIX }}
+          TF_VAR_cognito_domain_prefix: ${{ vars.MADAD_COGNITO_DOMAIN_PREFIX }}
+          TF_VAR_github_repository: ${{ github.repository }}
+          TF_VAR_github_state_bucket: ${{ vars.TF_STATE_BUCKET }}
+          TF_VAR_frontend_domain: ${{ vars.MADAD_FRONTEND_DOMAIN }}
+          TF_VAR_route53_zone_id: ${{ vars.MADAD_ROUTE53_ZONE_ID }}
+          TF_VAR_enable_web_research: "true"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: madad-terraform-plan
+          path: infrastructure/terraform/tfplan
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: madad-backend-package
+          path: infrastructure/build/madad-backend.zip
+          retention-days: 1
+
+  apply-and-deploy:
+    needs: plan
+    if: inputs.apply == true
+    runs-on: ubuntu-latest
+    environment: madad-terraform-apply
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.0"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: actions/download-artifact@v4
+        with:
+          name: madad-terraform-plan
+          path: infrastructure/terraform
+      - uses: actions/download-artifact@v4
+        with:
+          name: madad-backend-package
+          path: infrastructure/build
+      - run: >-
+          terraform -chdir=infrastructure/terraform init
+          -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          -backend-config="key=madad/prod/terraform.tfstate"
+          -backend-config="region=us-east-1"
+          -backend-config="encrypt=true"
+          -backend-config="use_lockfile=true"
+      - run: terraform -chdir=infrastructure/terraform apply -input=false tfplan
+      - name: Export deployment configuration
+        run: |
+          echo "API_URL=$(terraform -chdir=infrastructure/terraform output -raw api_url)" >> "$GITHUB_ENV"
+          echo "WEB_BUCKET=$(terraform -chdir=infrastructure/terraform output -raw frontend_bucket)" >> "$GITHUB_ENV"
+          echo "DISTRIBUTION_ID=$(terraform -chdir=infrastructure/terraform output -raw cloudfront_distribution_id)" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          VITE_API_URL: ${{ env.API_URL }}/ask
+      - name: Publish frontend assets
+        run: |
+          aws s3 sync frontend/dist "s3://${WEB_BUCKET}" --delete --exclude index.html --cache-control 'public,max-age=31536000,immutable'
+          aws s3 cp frontend/dist/index.html "s3://${WEB_BUCKET}/index.html" --content-type 'text/html; charset=utf-8' --cache-control 'no-cache,no-store,must-revalidate'
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*'
